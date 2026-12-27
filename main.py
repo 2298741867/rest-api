@@ -1,6 +1,5 @@
 import os
 import secrets
-import sys
 import threading
 import time
 
@@ -31,8 +30,8 @@ TOKEN_TTL_SECONDS = _load_token_ttl_seconds()
 
 
 # Configure credentials via AUTH_USERNAME and AUTH_PASSWORD environment variables.
-# Falls back to a local-dev ephemeral password if AUTH_PASSWORD is not set and
-# ALLOW_DEFAULT_DEV_CREDENTIALS=true is not enabled.
+# AUTH_PASSWORD is required unless ALLOW_DEFAULT_DEV_CREDENTIALS=true, which
+# enables the explicit local-development password "password".
 def _load_valid_users() -> dict[str, str]:
     username = os.getenv("AUTH_USERNAME", "admin")
     password = os.getenv("AUTH_PASSWORD")
@@ -40,13 +39,10 @@ def _load_valid_users() -> dict[str, str]:
         if os.getenv("ALLOW_DEFAULT_DEV_CREDENTIALS", "false").lower() == "true":
             password = "password"
         else:
-            password = secrets.token_urlsafe(18)
-            print(
-                "WARNING: AUTH_PASSWORD is unset; generated a process-local "
-                "ephemeral password for local development.",
-                file=sys.stderr,
+            raise RuntimeError(
+                "AUTH_PASSWORD must be set. For local development only, set "
+                "ALLOW_DEFAULT_DEV_CREDENTIALS=true to use the default password."
             )
-            print(f"Ephemeral AUTH_PASSWORD: {password}", file=sys.stderr)
     return {username: password}
 
 

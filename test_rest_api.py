@@ -171,6 +171,51 @@ class TestFastApiAuth(unittest.TestCase):
         self.assertEqual(resp.status_code, 401)
 
 
+class TestCredentialLoading(unittest.TestCase):
+    def _assert_password_required(self) -> None:
+        with self.assertRaises(RuntimeError) as ctx:
+            auth_mod._load_valid_users()
+        self.assertIn("AUTH_PASSWORD must be set", str(ctx.exception))
+
+    def test_missing_password_fails_startup(self) -> None:
+        env = {
+            "AUTH_USERNAME": "admin",
+            "ALLOW_DEFAULT_DEV_CREDENTIALS": "false",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            os.environ.pop("AUTH_PASSWORD", None)
+            self._assert_password_required()
+
+    def test_empty_password_fails_startup(self) -> None:
+        env = {
+            "AUTH_USERNAME": "admin",
+            "AUTH_PASSWORD": "",
+            "ALLOW_DEFAULT_DEV_CREDENTIALS": "false",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            self._assert_password_required()
+
+    def test_default_dev_credentials_opt_in(self) -> None:
+        env = {
+            "AUTH_USERNAME": "localadmin",
+            "ALLOW_DEFAULT_DEV_CREDENTIALS": "true",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            os.environ.pop("AUTH_PASSWORD", None)
+            users = auth_mod._load_valid_users()
+        self.assertEqual(users, {"localadmin": "password"})
+
+    def test_explicit_password_is_used(self) -> None:
+        env = {
+            "AUTH_USERNAME": "admin",
+            "AUTH_PASSWORD": "from-env",
+            "ALLOW_DEFAULT_DEV_CREDENTIALS": "false",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            users = auth_mod._load_valid_users()
+        self.assertEqual(users, {"admin": "from-env"})
+
+
 class TestRunAllLoader(unittest.TestCase):
     def test_resolve_coroutines_dir_from_env(self) -> None:
         import run_all
